@@ -36,6 +36,7 @@ jobs:
 
       # Alte Testversion 2.0.0 (Ein-Klick-Setup) nachbauen, um das Update darüber zu prüfen
       - name: Testversion 2.0.0 bauen
+        shell: bash
         run: npx electron-builder --win --publish never -c.extraMetadata.version=2.0.0 -c.nsis.oneClick=true -c.nsis.allowToChangeInstallationDirectory=false -c.directories.output=dist-alt
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
