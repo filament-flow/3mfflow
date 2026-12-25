@@ -30,6 +30,8 @@ Einstellungen bleiben erhalten.
 Version neu bei 1.0.0. Das Setup ersetzt eine installierte 2.0.0. Wer die
 portable Datei genutzt hat, beendet sie vorher und löscht sie danach.
 
+> Der 3MF-Import ist eine Pro-Funktion von Filament Flow.
+
 ## Einstellungen
 
 Klick auf das Symbol neben der Uhr (ggf. unter dem Pfeil „˄“):
@@ -37,7 +39,7 @@ Klick auf das Symbol neben der Uhr (ggf. unter dem Pfeil „˄“):
 | Feld | Beschreibung |
 |---|---|
 | **FilamentFlow-URL** | Standard: `https://filament-flow.com` |
-| **API-Key** | In der Web-App unter Einstellungen für 3MF Flow erzeugen (beginnt mit `3mfflow_`) |
+| **API-Key** | In der Web-App unter Einstellungen für 3MF Flow erzeugen |
 | **Überwachter Ordner** | Der Ordner, in den dein Slicer exportiert (ohne Unterordner) |
 | **Beim Windows-Start automatisch starten** | Autostart ein/aus |
 
@@ -51,13 +53,14 @@ Rechtsklick auf das Symbol zeigt den Status und öffnet Einstellungen,
 - **Fehlgeschlagen:** Nach bis zu 5 Versuchen wandert sie nach `_failed`,
   zusammen mit einer `.error.txt`. Zum Wiederholen die Datei zurück in den
   überwachten Ordner legen.
-- **Key abgelehnt:** Kein weiterer Versuch, die Datei wandert direkt nach
-  `_failed`. Dann in der Web-App einen neuen Key erzeugen und eintragen.
+- **Abgelehnt:** Bei ungültigem Key, einem Tarif ohne 3MF-Import oder einer zu
+  großen Datei gibt es keinen weiteren Versuch. Die Datei wandert direkt nach
+  `_failed`, die Meldung nennt den Grund.
 - Beim Start werden auch 3MF-Dateien hochgeladen, die schon im Ordner liegen.
 
-Einstellungen und Log liegen unter `%APPDATA%\3MF Flow\`. Der API-Key steht dort
-unverschlüsselt in der `config.json`, gib diese Datei also nicht weiter. Beim
-Deinstallieren bleibt der Ordner erhalten.
+Einstellungen und Log liegen unter `%APPDATA%\3MF Flow\`. Der API-Key ist
+verschlüsselt und nur mit deinem Windows-Benutzer auf diesem PC lesbar. Auf einem
+neuen PC trägst du ihn neu ein. Beim Deinstallieren bleibt der Ordner erhalten.
 
 ## Bekannte Grenzen
 
@@ -78,7 +81,7 @@ npm run dist:win   # Setup nach dist/ bauen (unter Windows)
 GitHub Actions baut bei jedem Push auf `main` das Setup und hängt es an den Lauf
 an. Neue Version veröffentlichen:
 
-1. `version` in `package.json` und die Anzeige in `settings.html` erhöhen,
+1. `version` in `package.json` erhöhen (`npm version --no-git-tag-version …`),
    Text in `release-notes/v<version>.md` ablegen
 2. Auf GitHub ein Release mit dem Tag `v<version>` anlegen. Setup und Text
    werden nach wenigen Minuten automatisch ergänzt.

@@ -26,6 +26,8 @@ async function init() {
   els.watchFolder.value = cfg.watchFolder || '';
   els.autoStart.checked = cfg.autoStart !== false;
 
+  document.getElementById('version').textContent = `v${await window.api.getVersion()}`;
+
   const status = await window.api.getStatus();
   renderStatus(status);
 }

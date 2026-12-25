@@ -30,6 +30,27 @@ async function waitUntilStable(filePath, waitMs) {
   return true;
 }
 
+// Antworten, bei denen ein neuer Versuch nichts bringt → Grund + verständlicher Text.
+// null = vorübergehend (Netzwerk, Server), wird wiederholt.
+function permanentError(status, bodyText) {
+  let body = {};
+  try { body = JSON.parse(bodyText) || {}; } catch (_) { /* z. B. HTML-Seite vom Webserver */ }
+  const serverText = typeof body.error === 'string' ? body.error : '';
+
+  if (status === 401) {
+    return { reason: 'invalid_key', message: 'API-Key ungültig oder widerrufen. Bitte in Filament Flow einen neuen Key erzeugen und eintragen.' };
+  }
+  if (status === 403) {
+    if (body.code === 'PLAN_LIMIT' || body.error === 'plan_required') {
+      return { reason: 'plan', message: 'Der 3MF-Import ist in deinem Filament-Flow-Tarif nicht enthalten (Pro-Funktion). Der API-Key ist in Ordnung.' };
+    }
+    return { reason: 'forbidden', message: 'Dieser API-Key darf keine 3MF-Dateien hochladen. Bitte in Filament Flow einen Key für 3MF Flow erzeugen.' };
+  }
+  if (status === 413) return { reason: 'rejected', message: serverText || 'Die Datei ist zu groß für den Upload.' };
+  if (status === 415) return { reason: 'rejected', message: serverText || 'Die Datei ist keine gültige 3MF-Datei.' };
+  return null;
+}
+
 async function uploadFile(filePath, cfg, log) {
   const fileName = path.basename(filePath);
   const buffer = fs.readFileSync(filePath);
@@ -47,16 +68,17 @@ async function uploadFile(filePath, cfg, log) {
         body: form
       });
 
-      if (res.status === 401 || res.status === 403) {
-        log('error', `Upload abgelehnt (${res.status}) - API-Key ungültig oder widerrufen.`);
-        return { ok: false, fatal: true };
-      }
       if (!res.ok) {
         const body = await res.text().catch(() => '');
+        const permanent = permanentError(res.status, body);
+        if (permanent) {
+          log('error', `Upload abgelehnt (${res.status}): ${permanent.message}`);
+          return { ok: false, ...permanent };
+        }
         throw new Error(`HTTP ${res.status}: ${body}`);
       }
       log('info', `Hochgeladen: ${fileName}`);
-      return { ok: true, fatal: false };
+      return { ok: true };
     } catch (err) {
       log('warn', `Upload-Versuch ${attempt}/${maxRetries} für ${fileName} fehlgeschlagen: ${err.message}`);
       if (attempt < maxRetries) {
@@ -64,7 +86,7 @@ async function uploadFile(filePath, cfg, log) {
       }
     }
   }
-  return { ok: false, fatal: false };
+  return { ok: false, reason: 'network', message: 'Filament Flow war wiederholt nicht erreichbar.' };
 }
 
 class Watcher {
@@ -104,9 +126,9 @@ class Watcher {
         fs.renameSync(filePath, target);
         fs.writeFileSync(`${target}.error.txt`,
           `Upload fehlgeschlagen am ${new Date().toISOString()}.\n` +
-          (result.fatal ? 'Ursache: API-Key ungültig/widerrufen.\n' : 'Ursache: Wiederholt nicht erreichbar.\n'));
+          `Ursache: ${result.message}\n`);
         this.log('error', `${fileName} konnte nicht hochgeladen werden, nach _failed verschoben.`);
-        if (this.handlers.onUploadError) this.handlers.onUploadError(fileName, result.fatal ? 'invalid_key' : 'network');
+        if (this.handlers.onUploadError) this.handlers.onUploadError(fileName, result.reason, result.message);
       }
     } catch (err) {
       this.log('error', `Unerwarteter Fehler bei ${filePath}: ${err.stack || err.message}`);

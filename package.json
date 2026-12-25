@@ -1,7 +1,7 @@
 {
   "name": "3mfflow",
   "productName": "3MF Flow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "3MF Flow - überwacht einen Ordner und lädt neue 3MF-Dateien automatisch zu FilamentFlow hoch.",
   "main": "main.js",
   "author": "MW Service 3D – Marcel Weidlich",

@@ -80,6 +80,14 @@ jobs:
           if ($log -notmatch '3MF Flow gestartet') { throw 'Überwachung wurde nicht gestartet' }
           if ($log -match 'FATAL') { throw 'Fehler im Log' }
 
+          # Klartext-Key der alten Version muss jetzt verschlüsselt und nach Neustart lesbar sein
+          $cfg = Get-Content "$data\config.json" -Raw
+          if ($cfg -match '3mfflow_test' -or $cfg -notmatch 'apiKeyEnc') { throw 'API-Key ist nicht verschlüsselt' }
+          Get-Process '3MF Flow' | Stop-Process -Force; Start-Sleep 2
+          Remove-Item "$data\3mfflow.log"
+          Start-Process $exe; Start-Sleep 10
+          if ((Get-Content "$data\3mfflow.log" -Raw -Encoding utf8) -notmatch '3MF Flow gestartet') { throw 'Verschlüsselter Key nicht lesbar' }
+
           Get-Process '3MF Flow' | Stop-Process -Force; Start-Sleep 2
           Start-Process "$dir\Uninstall 3MF Flow.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
           if (Test-Path $exe) { throw 'Deinstallation unvollständig' }

@@ -7,7 +7,7 @@ const path = require('path');
 const http = require('http');
 const { Watcher } = require('../watcher');
 
-async function run(status, fileNames) {
+async function run(status, fileNames, body = {}) {
   const requests = [];
   const server = http.createServer((req, res) => {
     const chunks = [];
@@ -15,7 +15,7 @@ async function run(status, fileNames) {
     req.on('end', () => {
       requests.push({ url: req.url, key: req.headers['x-3mfflow-api-key'], body: Buffer.concat(chunks).toString('utf8') });
       res.writeHead(status, { 'content-type': 'application/json' });
-      res.end('{}');
+      res.end(typeof body === 'string' ? body : JSON.stringify(body));
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -65,4 +65,25 @@ test('Serverfehler: wird wiederholt, danach _failed', async () => {
   assert.equal(result, 'network');
   assert.equal(requests.length, 2);
   assert.equal(list(dir, '_failed').length, 2);
+});
+
+const errorText = (dir) => fs.readFileSync(path.join(dir, '_failed', list(dir, '_failed').find((f) => f.endsWith('.error.txt'))), 'utf8');
+
+test('Tarif ohne 3MF-Import: eigener Hinweis statt „API-Key ungültig“, kein zweiter Versuch', async () => {
+  const { dir, requests, result } = await run(403, ['a.3mf'], { error: '3MF-Import ist in deinem Tarif (Free) nicht enthalten.', code: 'PLAN_LIMIT', feature: 'import_3mf' });
+  assert.equal(result, 'plan');
+  assert.equal(requests.length, 1);
+  assert.match(errorText(dir), /Tarif nicht enthalten/);
+});
+
+test('Key ohne Upload-Recht (z. B. von VaultFlow): eigener Hinweis', async () => {
+  const { result } = await run(403, ['a.3mf'], { error: 'insufficient_scope', scope: 'queue:write' });
+  assert.equal(result, 'forbidden');
+});
+
+test('Datei zu groß (HTML-Antwort vom Webserver): kein zweiter Versuch', async () => {
+  const { dir, requests, result } = await run(413, ['a.3mf'], '<html>413</html>');
+  assert.equal(result, 'rejected');
+  assert.equal(requests.length, 1);
+  assert.match(errorText(dir), /zu groß/);
 });

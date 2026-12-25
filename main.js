@@ -1,5 +1,5 @@
 // main.js
-const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, Notification, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Watcher } = require('./watcher');
@@ -50,19 +50,42 @@ let settingsWindow = null;
 let currentWatcher = null;
 let lastStatus = { running: false, message: 'Noch nicht konfiguriert', lastUpload: null };
 
+// Der API-Key steht verschlüsselt als apiKeyEnc in der config.json (Windows-Datenschutz,
+// nur mit demselben Windows-Benutzer auf diesem PC lesbar). Im Programm heißt er weiter apiKey.
 function loadConfig() {
-  if (fs.existsSync(CONFIG_PATH)) {
-    try {
-      return { ...DEFAULT_CONFIG, ...JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) };
-    } catch (_) {
-      return { ...DEFAULT_CONFIG };
-    }
+  if (!fs.existsSync(CONFIG_PATH)) return { ...DEFAULT_CONFIG };
+  let stored;
+  try {
+    stored = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  } catch (_) {
+    return { ...DEFAULT_CONFIG };
   }
-  return { ...DEFAULT_CONFIG };
+  const { apiKeyEnc, ...rest } = stored;
+  const cfg = { ...DEFAULT_CONFIG, ...rest };
+  if (apiKeyEnc) {
+    try {
+      cfg.apiKey = safeStorage.decryptString(Buffer.from(apiKeyEnc, 'base64'));
+    } catch (_) {
+      cfg.apiKey = ''; // z. B. config.json von einem anderen PC → Key neu eintragen
+    }
+  } else if (cfg.apiKey && safeStorage.isEncryptionAvailable()) {
+    // Übernahme aus Version 1.0.0 und älter: Klartext-Key einmalig verschlüsseln
+    try { saveConfig(cfg); } catch (_) { /* beim nächsten Speichern erneut */ }
+  }
+  return cfg;
 }
 
 function saveConfig(cfg) {
-  fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2));
+  const { apiKey, ...stored } = cfg;
+  if (apiKey && safeStorage.isEncryptionAvailable()) {
+    stored.apiKeyEnc = safeStorage.encryptString(apiKey).toString('base64');
+  } else {
+    stored.apiKey = apiKey || '';
+  }
+  // Erst vollständig schreiben, dann ersetzen, damit nie eine halbe Datei übrig bleibt
+  const tmp = `${CONFIG_PATH}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(stored, null, 2));
+  fs.renameSync(tmp, CONFIG_PATH);
 }
 
 function appendLog(level, message) {
@@ -126,8 +149,11 @@ async function restartWatcher() {
       setStatus(true, `Überwacht: ${cfg.watchFolder}`);
       notify('3MF Flow', `Hochgeladen: ${fileName}`);
     },
-    onUploadError: (fileName, reason) => {
-      notify('3MF Flow – Fehler', `${fileName} konnte nicht hochgeladen werden (${reason === 'invalid_key' ? 'API-Key ungültig' : 'Netzwerkfehler'})`);
+    onUploadError: (fileName, reason, message) => {
+      // Betrifft jede weitere Datei → bis zum nächsten erfolgreichen Upload anzeigen
+      if (['invalid_key', 'plan', 'forbidden'].includes(reason)) setStatus(false, message);
+      const title = reason === 'plan' ? '3MF Flow – Tarif ohne 3MF-Import' : '3MF Flow – Fehler';
+      notify(title, `${fileName} wurde nicht hochgeladen. ${message}`);
     }
   });
   try {
@@ -196,6 +222,8 @@ ipcMain.handle('choose-folder', async () => {
 });
 
 ipcMain.handle('get-status', () => lastStatus);
+
+ipcMain.handle('get-version', () => app.getVersion());
 
 ipcMain.handle('open-log', () => shell.openPath(LOG_PATH));
 
