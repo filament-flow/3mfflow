@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>3MF Flow – Einstellungen</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="assets/icon_512.png" class="brand-icon" alt="">
+      <div>
+        <h1>3MF Flow</h1>
+        <p class="subtitle">Automatischer 3MF-Upload für FilamentFlow</p>
+      </div>
+    </div>
+    <span class="badge">v1.0.0</span>
+  </div>
+
+  <div id="status" class="status status-unknown">Lade Status…</div>
+
+  <form id="settings-form">
+    <label>
+      FilamentFlow-URL
+      <input type="text" id="apiBaseUrl" placeholder="https://filament-flow.com" />
+    </label>
+
+    <label>
+      API-Key
+      <div class="input-with-button">
+        <input type="password" id="apiKey" placeholder="3mfflow_..." />
+        <button type="button" id="toggleKey" class="small-btn">Anzeigen</button>
+      </div>
+      <p class="hint">Einstellungen → 3MF Flow → „Erzeugen" in der FilamentFlow-Web-App</p>
+    </label>
+
+    <label>
+      Überwachter Ordner
+      <div class="input-with-button">
+        <input type="text" id="watchFolder" placeholder="z.B. C:\Users\...\Desktop\3MF-Export" readonly />
+        <button type="button" id="chooseFolder" class="small-btn">Durchsuchen…</button>
+      </div>
+    </label>
+
+    <label class="checkbox-row">
+      <input type="checkbox" id="autoStart" />
+      Beim Windows-Start automatisch starten
+    </label>
+
+    <button type="submit" id="saveBtn" class="primary-btn">Speichern</button>
+    <p id="saveFeedback" class="hint"></p>
+  </form>
+
+  <div class="footer">
+    <button type="button" id="openLog" class="link-btn">Log-Datei öffnen</button>
+    <span class="dot">·</span>
+    <a href="https://github.com/filament-flow/3mfflow" target="_blank">Quellcode auf GitHub</a>
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

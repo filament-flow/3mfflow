@@ -1,0 +1,108 @@
+# Baut die Windows-Setup-Datei (NSIS), installiert sie zur Probe und hängt sie an den Lauf.
+# Bei einem Tag „v<version>“ wird sie zusätzlich als GitHub-Release veröffentlicht.
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tag passt zur Version?
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($v -ne $env:GITHUB_REF_NAME) { Write-Error "Tag $env:GITHUB_REF_NAME passt nicht zu $v"; exit 1 }
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+      # Alte Testversion 2.0.0 (Ein-Klick-Setup) nachbauen, um das Update darüber zu prüfen
+      - name: Testversion 2.0.0 bauen
+        run: npx electron-builder --win --publish never -c.extraMetadata.version=2.0.0 -c.nsis.oneClick=true -c.nsis.allowToChangeInstallationDirectory=false -c.directories.output=dist-alt
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Setup.exe bauen
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Probe-Installation (über 2.0.0, Start, Deinstallation)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:LOCALAPPDATA\Programs\3mfflow"
+          $exe = "$dir\3MF Flow.exe"
+          $data = "$env:APPDATA\3MF Flow"
+          function Version { (Get-Item $exe).VersionInfo.ProductVersion }
+          function Eintraege { @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like '3MF Flow*' }) }
+
+          Start-Process (Get-Item 'dist-alt\3MF-Flow-Setup-2.0.0.exe') -ArgumentList '/S' -Wait
+          if ((Version) -notlike '2.0.0*') { throw "2.0.0 nicht installiert: $(Version)" }
+          New-Item -ItemType Directory -Force $data, "$env:RUNNER_TEMP\watch" | Out-Null
+          @{ apiBaseUrl = 'http://127.0.0.1:9'; apiKey = '3mfflow_test'; watchFolder = "$env:RUNNER_TEMP\watch" } | ConvertTo-Json | Set-Content "$data\config.json"
+
+          # Update, während die alte Version läuft
+          Start-Process $exe; Start-Sleep 8
+          $setup = Get-Item 'dist\3MF-Flow-Setup-*.exe'
+          Start-Process $setup -ArgumentList '/S' -Wait
+          $soll = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ((Version) -notlike "$soll*") { throw "Erwartet $soll, installiert ist $(Version)" }
+          $e = Eintraege
+          if ($e.Count -ne 1 -or $e[0].DisplayVersion -ne $soll) { throw "Einträge in der App-Liste: $($e.DisplayName -join ', ')" }
+          if (-not (Test-Path "$data\config.json")) { throw 'Einstellungen verloren' }
+
+          Get-Process '3MF Flow' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Remove-Item "$data\3mfflow.log" -ErrorAction SilentlyContinue
+          Start-Process $exe; Start-Sleep 10
+          if (-not (Get-Process '3MF Flow' -ErrorAction SilentlyContinue)) { throw 'App läuft nach dem Start nicht' }
+          $log = Get-Content "$data\3mfflow.log" -Raw -Encoding utf8
+          Write-Host $log
+          if ($log -notmatch '3MF Flow gestartet') { throw 'Überwachung wurde nicht gestartet' }
+          if ($log -match 'FATAL') { throw 'Fehler im Log' }
+
+          Get-Process '3MF Flow' | Stop-Process -Force; Start-Sleep 2
+          Start-Process "$dir\Uninstall 3MF Flow.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
+          if (Test-Path $exe) { throw 'Deinstallation unvollständig' }
+          Write-Host 'ok'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3MF-Flow-Setup
+          path: dist/3MF-Flow-Setup-*.exe
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: 3MF-Flow-Setup
+      - name: Release veröffentlichen
+        run: gh release create "$GITHUB_REF_NAME" 3MF-Flow-Setup-*.exe --verify-tag --title "3MF Flow ${GITHUB_REF_NAME#v}" --notes-file "release-notes/$GITHUB_REF_NAME.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

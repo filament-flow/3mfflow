@@ -1,31 +1,65 @@
 {
-  "name": "3mfflow-client",
+  "name": "3mfflow",
+  "productName": "3MF Flow",
   "version": "1.0.0",
-  "description": "3MF Flow – überwacht einen Ordner auf neue 3MF-Dateien und lädt sie automatisch zu FilamentFlow hoch.",
-  "main": "index.js",
-  "bin": "index.js",
-  "engines": {
-    "node": ">=18"
+  "description": "3MF Flow - überwacht einen Ordner und lädt neue 3MF-Dateien automatisch zu FilamentFlow hoch.",
+  "main": "main.js",
+  "author": "MW Service 3D – Marcel Weidlich",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/filament-flow/3mfflow.git"
   },
   "scripts": {
-    "start": "node index.js",
-    "build:win": "pkg . -t node18-win-x64 -o dist/3mfflow-win.exe",
-    "build:mac": "pkg . -t node18-macos-x64 -o dist/3mfflow-mac",
-    "build:linux": "pkg . -t node18-linux-x64 -o dist/3mfflow-linux",
-    "build:all": "npm run build:win && npm run build:mac && npm run build:linux"
+    "start": "electron .",
+    "check": "node --check main.js && node --check watcher.js && node --check preload.js && node --check settings.js",
+    "test": "node --test test/*.test.cjs",
+    "dist:win": "electron-builder --win --publish never"
   },
   "dependencies": {
     "chokidar": "^3.6.0"
   },
   "devDependencies": {
-    "@yao-pkg/pkg": "^5.16.0"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
   },
-  "pkg": {
-    "assets": [],
-    "targets": [
-      "node18-win-x64",
-      "node18-macos-x64",
-      "node18-linux-x64"
-    ]
+  "build": {
+    "appId": "com.mwservice3d.3mfflow",
+    "productName": "3MF Flow",
+    "copyright": "MW Service 3D – Marcel Weidlich",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "watcher.js",
+      "preload.js",
+      "settings.html",
+      "settings.css",
+      "settings.js",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "3MF-Flow-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "3MF Flow",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

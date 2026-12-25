@@ -1,78 +1,84 @@
-# 3MF Flow (Desktop-Client)
+# 3MF Flow
 
-Überwacht einen lokalen Ordner (z.B. den Export-Ordner deines Slicers) auf neue
-`.3mf`-Dateien und lädt sie automatisch zu FilamentFlow hoch. Die Datei landet
-dort in einer Warteschlange (**Einstellungen → 3MF Flow** bzw. Hinweis in der
-App) – die Zuordnung zu Filament/Projekt/Platte machst du danach wie gewohnt
-manuell im 3MF-Import.
+Überwacht einen Ordner auf deinem PC (z. B. den Export-Ordner deines Slicers)
+und lädt neue `.3mf`-Dateien automatisch zu
+[Filament Flow](https://filament-flow.com) hoch. Dort landen sie in der
+Warteschlange des 3MF-Imports. Die Zuordnung zu Filament, Projekt und Platte
+machst du anschließend wie gewohnt in der Web-App, es wird nichts automatisch
+gebucht.
 
-Passt namentlich zu WatchFlow (Drucker-Monitoring) und SpoolFlow (NFC-Tracking)
-– 3MF Flow ist das dritte Ökosystem-Teil: automatischer Datei-Transport vom
-Slicer-PC zur App.
+3MF Flow läuft unauffällig als Symbol neben der Windows-Uhr.
 
-## Entwicklung / Test (ohne .exe)
+## Installation (Windows 10/11, 64 Bit)
+
+1. **[Neueste Version herunterladen](https://github.com/filament-flow/3mfflow/releases/latest)**
+   → Datei `3MF-Flow-Setup-….exe`
+2. Setup starten und dem Assistenten folgen. Es muss nichts weiter installiert
+   werden.
+3. Beim ersten Start öffnet sich das Einstellungsfenster: API-Key eintragen,
+   Ordner auswählen, **Speichern**. Fertig.
+
+> **Windows-Hinweis „Der Computer wurde durch Windows geschützt“:** Das Setup ist
+> noch nicht digital signiert, deshalb kann diese Meldung erscheinen. Über
+> „Weitere Informationen“ → „Trotzdem ausführen“ geht es weiter. Lade das Setup
+> nur von dieser Seite herunter.
+
+**Update:** Neues Setup einfach über die vorhandene Version installieren. Deine
+Einstellungen bleiben erhalten.
+
+**Ältere Testversion 2.0.0:** Die Zählung beginnt mit der ersten offiziellen
+Version neu bei 1.0.0. Das Setup ersetzt eine installierte 2.0.0. Wer die
+portable Datei genutzt hat, beendet sie vorher und löscht sie danach.
+
+## Einstellungen
+
+Klick auf das Symbol neben der Uhr (ggf. unter dem Pfeil „˄“):
+
+| Feld | Beschreibung |
+|---|---|
+| **FilamentFlow-URL** | Standard: `https://filament-flow.com` |
+| **API-Key** | In der Web-App unter Einstellungen für 3MF Flow erzeugen (beginnt mit `3mfflow_`) |
+| **Überwachter Ordner** | Der Ordner, in den dein Slicer exportiert (ohne Unterordner) |
+| **Beim Windows-Start automatisch starten** | Autostart ein/aus |
+
+Rechtsklick auf das Symbol zeigt den Status und öffnet Einstellungen,
+überwachten Ordner und Log-Datei. **Beenden** stoppt die Überwachung.
+
+## Was passiert mit den Dateien?
+
+- **Hochgeladen:** Die Datei wandert in den Unterordner `_uploaded` und bleibt
+  dort mit Zeitstempel erhalten.
+- **Fehlgeschlagen:** Nach bis zu 5 Versuchen wandert sie nach `_failed`,
+  zusammen mit einer `.error.txt`. Zum Wiederholen die Datei zurück in den
+  überwachten Ordner legen.
+- **Key abgelehnt:** Kein weiterer Versuch, die Datei wandert direkt nach
+  `_failed`. Dann in der Web-App einen neuen Key erzeugen und eintragen.
+- Beim Start werden auch 3MF-Dateien hochgeladen, die schon im Ordner liegen.
+
+Einstellungen und Log liegen unter `%APPDATA%\3MF Flow\`. Der API-Key steht dort
+unverschlüsselt in der `config.json`, gib diese Datei also nicht weiter. Beim
+Deinstallieren bleibt der Ordner erhalten.
+
+## Bekannte Grenzen
+
+- Keine automatischen Updates
+- Der Ordner `_uploaded` wird nicht automatisch aufgeräumt
+
+## Entwicklung
+
+Benötigt Node.js 22 oder neuer.
 
 ```bash
-cd client
-npm install
-npm start
+npm ci
+npm start          # App starten
+npm test           # Tests
+npm run dist:win   # Setup nach dist/ bauen (unter Windows)
 ```
 
-Beim ersten Start fragt das Tool interaktiv nach:
-- FilamentFlow-URL (Standard: `https://filament-flow.com`)
-- API-Key (aus der App: **Einstellungen → 3MF Flow → Key erzeugen**)
-- Ordner, der überwacht werden soll
+GitHub Actions baut bei jedem Push auf `main` das Setup und hängt es an den Lauf
+an. Für eine neue Version die `version` in `package.json` erhöhen und ein Tag
+`v<version>` setzen, dann wird das Setup als Release veröffentlicht.
 
-Die Antworten werden in `config.json` neben dem Programm gespeichert. Du kannst
-diese Datei jederzeit per Texteditor anpassen (siehe `config.example.json`).
+## Lizenz
 
-## Build als eigenständige .exe (für Endnutzer ohne Node.js)
-
-`vercel/pkg` ist offiziell archiviert – wir nutzen den aktiv gepflegten Fork
-[`@yao-pkg/pkg`](https://www.npmjs.com/package/@yao-pkg/pkg), der als
-Drop-in-Ersatz funktioniert:
-
-```bash
-npm install
-npm run build:win     # erzeugt dist/3mfflow-win.exe
-npm run build:mac     # erzeugt dist/3mfflow-mac
-npm run build:linux   # erzeugt dist/3mfflow-linux
-npm run build:all     # alle drei auf einmal (Cross-Compile)
-```
-
-Falls der `pkg`-Befehl nicht gefunden wird: `npx @yao-pkg/pkg .` statt `pkg .`
-in den Scripts verwenden (je nach lokaler PATH-Konfiguration).
-
-Wichtig: `config.json` und `3mfflow.log` werden **neben der .exe** abgelegt
-(nicht im pkg-Snapshot), damit Nutzer sie bearbeiten/einsehen können.
-
-## Autostart unter Windows (v1, manuell)
-
-Ein vollwertiger Installer (Inno Setup/NSIS) mit automatischer Autostart-
-Registrierung ist ein guter nächster Schritt, ist hier aber bewusst noch nicht
-enthalten. Für den ersten Rollout reicht:
-
-1. `3mfflow-win.exe` in einen festen Ordner legen
-2. `Win+R` → `shell:startup` → Verknüpfung zur .exe dort ablegen
-3. Tool läuft beim nächsten Login automatisch im Hintergrund (Konsolenfenster
-   bleibt offen – für v2 wäre ein Tray-Icon ohne Konsolenfenster die feinere Lösung)
-
-## Verhalten bei Fehlern
-
-- **Datei wird noch geschrieben:** Tool wartet, bis sich die Dateigröße nicht
-  mehr ändert, bevor hochgeladen wird.
-- **Netzwerkfehler:** Bis zu 5 Versuche mit steigender Wartezeit. Schlägt es
-  endgültig fehl, wandert die Datei nach `_failed/` (inkl. `.error.txt`).
-- **API-Key ungültig/widerrufen:** Klarer Log-Eintrag, Datei wandert ebenfalls
-  nach `_failed/`. Neuen Key in den FilamentFlow-Einstellungen erzeugen und in
-  `config.json` eintragen.
-- **Erfolgreich hochgeladen:** Datei wandert nach `_uploaded/` (zeitgestempelt),
-  bleibt also lokal als Backup erhalten statt gelöscht zu werden.
-
-## Bekannte Grenzen (für v2 vormerken)
-
-- Kein System-Tray-Icon, kein Hintergrund-Service (läuft als Konsolenprozess)
-- Kein automatischer Installer mit Autostart-Registrierung
-- Kein Auto-Update-Mechanismus für das Tool selbst
-- `_uploaded/`-Ordner wächst unbegrenzt – ggf. später eine Aufräum-Routine
-  (z.B. Dateien älter als 30 Tage löschen) ergänzen
+[MIT](LICENSE) · MW Service 3D – Marcel Weidlich
