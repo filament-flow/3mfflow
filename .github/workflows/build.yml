@@ -116,11 +116,13 @@ jobs:
         run: |
           titel="3MF Flow ${GITHUB_REF_NAME#v}"
           notizen="release-notes/$GITHUB_REF_NAME.md"
+          # Gleichbleibender Name für den direkten Link …/releases/latest/download/3MF-Flow-Setup.exe
+          cp 3MF-Flow-Setup-*.exe 3MF-Flow-Setup.exe
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" 3MF-Flow-Setup-*.exe --clobber
+            gh release upload "$GITHUB_REF_NAME" 3MF-Flow-Setup-*.exe 3MF-Flow-Setup.exe --clobber
             gh release edit "$GITHUB_REF_NAME" --title "$titel" --notes-file "$notizen"
           else
-            gh release create "$GITHUB_REF_NAME" 3MF-Flow-Setup-*.exe --verify-tag --title "$titel" --notes-file "$notizen"
+            gh release create "$GITHUB_REF_NAME" 3MF-Flow-Setup-*.exe 3MF-Flow-Setup.exe --verify-tag --title "$titel" --notes-file "$notizen"
           fi
         env:
           GH_TOKEN: ${{ github.token }}
