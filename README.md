@@ -11,8 +11,8 @@ gebucht.
 
 ## Installation (Windows 10/11, 64 Bit)
 
-1. **[Neueste Version herunterladen](https://github.com/filament-flow/3mfflow/releases/latest)**
-   → Datei `3MF-Flow-Setup-….exe`
+1. **[Setup herunterladen](https://github.com/filament-flow/3mfflow/releases/latest/download/3MF-Flow-Setup.exe)**
+   (immer die neueste Version, [alle Versionen](https://github.com/filament-flow/3mfflow/releases))
 2. Setup starten und dem Assistenten folgen. Es muss nichts weiter installiert
    werden.
 3. Beim ersten Start öffnet sich das Einstellungsfenster: API-Key eintragen,
