@@ -76,8 +76,12 @@ npm run dist:win   # Setup nach dist/ bauen (unter Windows)
 ```
 
 GitHub Actions baut bei jedem Push auf `main` das Setup und hängt es an den Lauf
-an. Für eine neue Version die `version` in `package.json` erhöhen und ein Tag
-`v<version>` setzen, dann wird das Setup als Release veröffentlicht.
+an. Neue Version veröffentlichen:
+
+1. `version` in `package.json` und die Anzeige in `settings.html` erhöhen,
+   Text in `release-notes/v<version>.md` ablegen
+2. Auf GitHub ein Release mit dem Tag `v<version>` anlegen. Setup und Text
+   werden nach wenigen Minuten automatisch ergänzt.
 
 ## Lizenz
 
