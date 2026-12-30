@@ -42,6 +42,7 @@ Klick auf das Symbol neben der Uhr (ggf. unter dem Pfeil „˄“):
 | **API-Key** | In der Web-App unter Einstellungen für 3MF Flow erzeugen |
 | **Überwachter Ordner** | Der Ordner, in den dein Slicer exportiert (ohne Unterordner) |
 | **Beim Windows-Start automatisch starten** | Autostart ein/aus |
+| **Beim Start mit Windows** | Nur Symbol neben der Uhr (Standard), minimiert in der Taskleiste oder mit offenem Fenster |
 
 Rechtsklick auf das Symbol zeigt den Status und öffnet Einstellungen,
 überwachten Ordner und Log-Datei. **Beenden** stoppt die Überwachung.

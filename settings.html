@@ -47,6 +47,15 @@
       Beim Windows-Start automatisch starten
     </label>
 
+    <label class="select-row">
+      Beim Start mit Windows
+      <select id="startMode">
+        <option value="tray">Nur Symbol neben der Uhr</option>
+        <option value="minimized">Minimiert in der Taskleiste</option>
+        <option value="window">Mit offenem Fenster</option>
+      </select>
+    </label>
+
     <button type="submit" id="saveBtn" class="primary-btn">Speichern</button>
     <p id="saveFeedback" class="hint"></p>
   </form>

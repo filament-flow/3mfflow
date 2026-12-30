@@ -90,6 +90,18 @@ input[readonly] { color: #d4d4d8; cursor: default; }
 }
 .checkbox-row input { width: 16px; height: 16px; }
 
+.select-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #d4d4d8; }
+.select-row select {
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: #fafafa;
+  font-size: 13px;
+}
+.select-row select:focus { outline: none; border-color: #06b6d4; }
+.select-row select:disabled { opacity: 0.5; }
+
 .primary-btn {
   width: 100%;
   margin-top: 6px;

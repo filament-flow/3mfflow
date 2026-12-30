@@ -8,6 +8,7 @@ const els = {
   watchFolder: document.getElementById('watchFolder'),
   chooseFolder: document.getElementById('chooseFolder'),
   autoStart: document.getElementById('autoStart'),
+  startMode: document.getElementById('startMode'),
   form: document.getElementById('settings-form'),
   saveBtn: document.getElementById('saveBtn'),
   saveFeedback: document.getElementById('saveFeedback'),
@@ -25,6 +26,8 @@ async function init() {
   els.apiKey.value = cfg.apiKey || '';
   els.watchFolder.value = cfg.watchFolder || '';
   els.autoStart.checked = cfg.autoStart !== false;
+  els.startMode.value = cfg.startMode;
+  els.startMode.disabled = !els.autoStart.checked;
 
   document.getElementById('version').textContent = `v${await window.api.getVersion()}`;
 
@@ -43,6 +46,8 @@ els.chooseFolder.addEventListener('click', async () => {
   if (folder) els.watchFolder.value = folder;
 });
 
+els.autoStart.addEventListener('change', () => { els.startMode.disabled = !els.autoStart.checked; });
+
 els.openLog.addEventListener('click', () => window.api.openLog());
 
 els.form.addEventListener('submit', async (e) => {
@@ -56,7 +61,8 @@ els.form.addEventListener('submit', async (e) => {
       apiBaseUrl: els.apiBaseUrl.value.trim().replace(/\/+$/, ''),
       apiKey: els.apiKey.value.trim(),
       watchFolder: els.watchFolder.value.trim(),
-      autoStart: els.autoStart.checked
+      autoStart: els.autoStart.checked,
+      startMode: els.startMode.value
     });
     els.saveFeedback.style.color = '#4ade80';
     els.saveFeedback.textContent = 'Gespeichert.';

@@ -89,6 +89,16 @@ jobs:
           if ((Get-Content "$data\3mfflow.log" -Raw -Encoding utf8) -notmatch '3MF Flow gestartet') { throw 'Verschlüsselter Key nicht lesbar' }
 
           Get-Process '3MF Flow' | Stop-Process -Force; Start-Sleep 2
+
+          # Startart; dazu ein doppelter alter Autostart-Eintrag, der verschwinden muss
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Alt 3MF Flow' "`"$exe`""
+          $basis = @{ apiBaseUrl = 'http://127.0.0.1:9'; apiKey = '3mfflow_test'; watchFolder = "$env:RUNNER_TEMP\watch"; autoStart = $true } | ConvertTo-Json
+          ./test/startart.ps1 -Exe $exe -Config "$data\config.json" -Arg '--autostart' -Proc '3MF Flow' -Base $basis
+          # Ohne Einrichtung: beim Windows-Start trotzdem kein Fenster
+          '{}' | Set-Content "$data\config.json"
+          Start-Process $exe -ArgumentList '--autostart'; Start-Sleep 8
+          if ([Win]::State(@(Get-Process '3MF Flow' | ForEach-Object Id)) -ne 'tray') { throw 'Fenster trotz Symbol-Start' }
+          Get-Process '3MF Flow' | Stop-Process -Force; Start-Sleep 2
           Start-Process "$dir\Uninstall 3MF Flow.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
           if (Test-Path $exe) { throw 'Deinstallation unvollständig' }
           Write-Host 'ok'

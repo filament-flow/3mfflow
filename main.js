@@ -35,11 +35,18 @@ if (!isSingleInstance) {
 const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
 const LOG_PATH = path.join(app.getPath('userData'), '3mfflow.log');
 
+// Steht nur im Autostart-Eintrag: So unterscheidet das Programm den Windows-Start vom Doppelklick
+const AUTOSTART_ARG = '--autostart';
+const STARTED_BY_WINDOWS = process.argv.includes(AUTOSTART_ARG);
+const LOGIN_ITEM_NAME = '3MF Flow';
+const START_MODES = ['tray', 'minimized', 'window'];
+
 const DEFAULT_CONFIG = {
   apiBaseUrl: 'https://filament-flow.com',
   apiKey: '',
   watchFolder: '',
   autoStart: true,
+  startMode: 'tray', // Aussehen beim Start mit Windows: tray | minimized | window
   stabilityWaitMs: 2000,
   maxRetries: 5,
   retryBackoffMs: 5000
@@ -62,6 +69,7 @@ function loadConfig() {
   }
   const { apiKeyEnc, ...rest } = stored;
   const cfg = { ...DEFAULT_CONFIG, ...rest };
+  if (!START_MODES.includes(cfg.startMode)) cfg.startMode = DEFAULT_CONFIG.startMode;
   if (apiKeyEnc) {
     try {
       cfg.apiKey = safeStorage.decryptString(Buffer.from(apiKeyEnc, 'base64'));
@@ -108,7 +116,7 @@ function updateTrayMenu() {
   const menu = Menu.buildFromTemplate([
     { label: statusLabel, enabled: false },
     { type: 'separator' },
-    { label: 'Einstellungen öffnen…', click: openSettingsWindow },
+    { label: 'Einstellungen öffnen…', click: () => openSettingsWindow() },
     { label: 'Überwachten Ordner öffnen', click: openWatchedFolder, enabled: !!loadConfig().watchFolder },
     { label: 'Log-Datei öffnen', click: () => shell.openPath(LOG_PATH) },
     { type: 'separator' },
@@ -165,15 +173,29 @@ async function restartWatcher() {
   }
 }
 
-function openSettingsWindow() {
+function applyAutostart(on) {
+  if (process.platform === 'win32') {
+    // Doppelte Einträge für dieselbe exe entfernen: Der zweite Start würde sonst das Fenster öffnen
+    for (const item of app.getLoginItemSettings().launchItems || []) {
+      if (item.scope === 'user' && item.name !== LOGIN_ITEM_NAME) {
+        app.setLoginItemSettings({ openAtLogin: false, name: item.name });
+      }
+    }
+  }
+  app.setLoginItemSettings({ openAtLogin: !!on, name: LOGIN_ITEM_NAME, args: on ? [AUTOSTART_ARG] : [] });
+}
+
+function openSettingsWindow({ minimized = false } = {}) {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
+    if (settingsWindow.isMinimized()) settingsWindow.restore();
     settingsWindow.show();
     settingsWindow.focus();
     return;
   }
   settingsWindow = new BrowserWindow({
     width: 480,
-    height: 620,
+    height: 700,
+    show: !minimized,
     resizable: false,
     title: '3MF Flow – Einstellungen',
     icon: path.join(__dirname, 'assets', 'icon.ico'),
@@ -184,6 +206,7 @@ function openSettingsWindow() {
       nodeIntegration: false
     }
   });
+  if (minimized) settingsWindow.minimize();
   settingsWindow.setMenuBarVisibility(false);
   settingsWindow.loadFile('settings.html');
   settingsWindow.on('close', (e) => {
@@ -208,7 +231,7 @@ ipcMain.handle('get-config', () => loadConfig());
 ipcMain.handle('save-config', async (event, newConfig) => {
   const merged = { ...loadConfig(), ...newConfig };
   saveConfig(merged);
-  app.setLoginItemSettings({ openAtLogin: !!merged.autoStart });
+  applyAutostart(merged.autoStart);
   await restartWatcher();
   return loadConfig();
 });
@@ -229,8 +252,8 @@ ipcMain.handle('open-log', () => shell.openPath(LOG_PATH));
 
 // ---------------- App Lifecycle ----------------
 
-app.on('second-instance', () => {
-  openSettingsWindow();
+app.on('second-instance', (_event, argv) => {
+  if (!argv.includes(AUTOSTART_ARG)) openSettingsWindow();
 });
 
 app.whenReady().then(() => {
@@ -238,17 +261,20 @@ app.whenReady().then(() => {
 
   tray = new Tray(path.join(__dirname, 'assets', 'tray-icon.png'));
   updateTrayMenu();
-  tray.on('click', openSettingsWindow);
+  tray.on('click', () => openSettingsWindow());
 
   const cfg = loadConfig();
   if (cfg.autoStart) {
-    app.setLoginItemSettings({ openAtLogin: true });
+    applyAutostart(true);
   }
 
-  if (!isConfigComplete(cfg)) {
+  const complete = isConfigComplete(cfg);
+  if (complete) restartWatcher();
+  if (STARTED_BY_WINDOWS) {
+    if (cfg.startMode !== 'tray') openSettingsWindow({ minimized: cfg.startMode === 'minimized' });
+    else if (!complete) notify('3MF Flow', 'Noch nicht eingerichtet. Klick auf das Symbol neben der Uhr öffnet die Einstellungen.');
+  } else if (!complete) {
     openSettingsWindow();
-  } else {
-    restartWatcher();
   }
 });
 
