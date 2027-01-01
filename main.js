@@ -259,7 +259,7 @@ app.on('second-instance', (_event, argv) => {
 app.whenReady().then(() => {
   app.dock && app.dock.hide && app.dock.hide(); // macOS: kein Dock-Icon, reine Tray-App (no-op auf Windows)
 
-  tray = new Tray(path.join(__dirname, 'assets', 'tray-icon.png'));
+  tray = new Tray(path.join(__dirname, 'assets', 'tray-icon.ico'));
   updateTrayMenu();
   tray.on('click', () => openSettingsWindow());
 

@@ -46,6 +46,15 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: Neues Icon in der exe?
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($s in 16, 32, 48) { $i = [Drawing.Icon]::new((Resolve-Path 'assets/tray-icon.ico').Path, $s, $s); if ($i.Width -ne $s) { Write-Error "tray-icon.ico: $s fehlt"; exit 1 } }
+          $b = [Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path 'dist/win-unpacked/3MF Flow.exe').Path).ToBitmap()
+          $m = $b.GetPixel(8, 8); $r = $b.GetPixel(16, 1); Write-Host "innen $m, Rahmen $r"
+          if (-not ($m.R -lt 90 -and $r.B -gt 180)) { Write-Error 'exe hat nicht das neue Icon'; exit 1 }
+
       - name: Probe-Installation (über 2.0.0, Start, Deinstallation)
         shell: pwsh
         run: |
